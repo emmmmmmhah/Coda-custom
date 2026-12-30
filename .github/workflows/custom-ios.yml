@@ -85,7 +85,9 @@ jobs:
               for v in app.get("versions", []):
                   u = v.get("downloadURL", "")
                   v["downloadURL"] = u.replace(f"/releases/download/v{ver}/", f"/releases/download/{tag}/")
-          d["name"] = "Coda 定制版（大封面+全平台收藏）"
+          d["name"] = "音乐 定制版（大封面+全平台收藏）"
+          for app in d.get("apps", []):
+              app["name"] = "音乐"
           json.dump(d, open(p, "w"), ensure_ascii=False, indent=2)
           print(d["apps"][0]["versions"][0]["downloadURL"])
           PY

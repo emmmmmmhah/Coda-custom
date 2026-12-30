@@ -215,9 +215,9 @@ struct MergedCollectionDetailView: View {
     }
 
     var body: some View {
-        SongCollectionSplitPage {
+        SongCollectionSplitPage(sidebar: {
             headerView
-        } content: {
+        }, content: {
             VStack(alignment: .leading, spacing: Theme.Spacing.component) {
                 platformFilterStrip
                     .padding(.horizontal, Theme.Layout.contentInset)
@@ -253,7 +253,7 @@ struct MergedCollectionDetailView: View {
                     )
                 }
             }
-        }
+        })
         .modifier(DetailArtworkBackground(artworkURL: store.collageCoverURLs.first))
         .musicLibraryNavigationTitle(String(localized: "全平台收藏歌单"), enabled: true)
         #if os(iOS)
@@ -417,7 +417,7 @@ struct MergedCollectionDetailView: View {
     private func filterChip(title: String, count: Int, provider: MusicProvider?) -> some View {
         let active = selectedProvider == provider
         return Button {
-            withAnimation(.snappy(duration: 0.2)) {
+            withAnimation(AppAnimation.snappy) {
                 selectedProvider = provider
             }
         } label: {
@@ -501,11 +501,19 @@ struct MergedCollectionManageSheet: View {
 struct MergedCollectionSettingsSections: View {
     @ObservedObject private var settings = SettingsManager.shared
     @ObservedObject private var store = MergedCollectionStore.shared
+    @ObservedObject private var aggregate = AggregateMode.shared
 
     var body: some View {
-        mergedCollectionCoreSection
-        if settings.mergedCollectionEnabled {
-            mergedPlaylistPickerSections
+        Group {
+            mergedCollectionCoreSection
+            if settings.mergedCollectionEnabled {
+                mergedPlaylistPickerSections
+            }
+        }
+        .task {
+            if settings.mergedCollectionEnabled {
+                await AggregateMode.shared.refresh(force: false)
+            }
         }
     }
 
@@ -648,6 +656,8 @@ struct MergedCollectionSettingsSections: View {
 // MARK: - Settings Page (second-level)
 
 struct MergedCollectionSettingsPage: View {
+    @ObservedObject private var settings = SettingsManager.shared
+    @ObservedObject private var store = MergedCollectionStore.shared
     @State private var showManageSheet = false
 
     var body: some View {
@@ -672,6 +682,12 @@ struct MergedCollectionSettingsPage: View {
         .settingsPageTitle("全平台收藏歌单")
         .sheet(isPresented: $showManageSheet) {
             MergedCollectionManageSheet()
+        }
+        .task {
+            await AggregateMode.shared.refresh(force: false)
+            if settings.mergedCollectionEnabled {
+                await store.syncNow(force: false)
+            }
         }
     }
 }

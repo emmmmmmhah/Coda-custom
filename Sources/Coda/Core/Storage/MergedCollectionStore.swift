@@ -390,6 +390,14 @@ final class MergedCollectionStore: ObservableObject {
         let aggregate = AggregateMode.shared
         let settings = SettingsManager.shared
 
+        account.$likedTrackIDs
+            .dropFirst()
+            .sink { [weak self] _ in
+                // Optimistic like/unlike changes do not bump libraryRevision.
+                self?.scheduleAutoSync(force: true, delayNanoseconds: 1_500_000_000)
+            }
+            .store(in: &cancellables)
+
         account.$libraryRevision
             .dropFirst()
             .sink { [weak self] _ in
@@ -495,6 +503,10 @@ final class MergedCollectionStore: ObservableObject {
     /// Synchronizes all currently selected playlists across all signed-in platforms.
     func syncNow(force: Bool = true) async {
         guard SettingsManager.shared.mergedCollectionEnabled else { return }
+        // Hydrate other signed-in platforms' playlist lists before resolving sources;
+        // otherwise cold launches only see the base account's liked playlist.
+        await AggregateMode.shared.refresh(force: force)
+        guard !Task.isCancelled else { return }
         let sources = effectiveSelectedSources()
         let signature = sources.map { "\($0.id):\($0.trackCount)" }.joined(separator: "|")
 
