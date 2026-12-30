@@ -260,6 +260,8 @@ final class SettingsManager: ObservableObject {
         static let keepNowPlayingAwake = "settings.keepNowPlayingAwake"
         static let mixWithOtherApps = "settings.mixWithOtherApps"
         static let showLockScreenLyrics = "settings.showLockScreenLyrics"
+        static let lockScreenFullScreenArtworkEnabled = "settings.lockScreenFullScreenArtworkEnabled"
+        static let lockScreenFaceFramingEnabled = "settings.lockScreenFaceFramingEnabled"
         static let shakeToRotate = "settings.shakeToRotate"
         #endif
         static let desktopLyricsCentered = "settings.desktopLyricsCentered"
@@ -274,8 +276,10 @@ final class SettingsManager: ObservableObject {
         static let wifiPrefetchCount = "settings.wifiPrefetchCount"
         static let cellularPrefetchCount = "settings.cellularPrefetchCount"
         static let audioCacheSizeMB = "settings.audioCacheSizeMB"
-        static let vocalSeparationEnabled = "settings.vocalSeparationEnabled"
-        static let vocalSeparationMemoryWarningDismissed = "settings.vocalSeparationMemoryWarningDismissed"
+        static let mergedCollectionEnabled = "settings.mergedCollectionEnabled"
+        static let mergedCollectionIncludeAllLiked = "settings.mergedCollectionIncludeAllLiked"
+        static let mergedCollectionDedupSameSong = "settings.mergedCollectionDedupSameSong"
+        static let mergedCollectionSortMode = "settings.mergedCollectionSortMode"
         static let audioCacheAutomatic = "settings.audioCacheAutomatic"
     }
 
@@ -620,6 +624,55 @@ final class SettingsManager: ObservableObject {
         }
     }
 
+    #if os(iOS)
+    /// Whether the iOS 26+ Lock Screen shows a 3:4 full-screen animated cover generated from the
+    /// current song's static artwork. Default on; takes priority over the 3:4 motion-cover slot.
+    @Published var lockScreenFullScreenArtworkEnabled: Bool {
+        didSet {
+            RunLog.setting("锁屏全屏封面", oldValue, lockScreenFullScreenArtworkEnabled)
+            UserDefaults.standard.set(lockScreenFullScreenArtworkEnabled, forKey: Keys.lockScreenFullScreenArtworkEnabled)
+        }
+    }
+
+    /// Whether the full-screen Lock Screen cover is cropped around detected faces/subjects.
+    @Published var lockScreenFaceFramingEnabled: Bool {
+        didSet {
+            RunLog.setting("锁屏全屏封面人脸构图", oldValue, lockScreenFaceFramingEnabled)
+            UserDefaults.standard.set(lockScreenFaceFramingEnabled, forKey: Keys.lockScreenFaceFramingEnabled)
+        }
+    }
+    #endif
+
+    /// Whether the unified cross-platform favourites playlist is enabled.
+    @Published var mergedCollectionEnabled: Bool {
+        didSet {
+            RunLog.setting("全平台收藏歌单", oldValue, mergedCollectionEnabled)
+            UserDefaults.standard.set(mergedCollectionEnabled, forKey: Keys.mergedCollectionEnabled)
+        }
+    }
+
+    /// Automatically merge every signed-in platform's Liked Songs playlist.
+    @Published var mergedCollectionIncludeAllLiked: Bool {
+        didSet {
+            RunLog.setting("全平台歌单默认融合全部喜欢", oldValue, mergedCollectionIncludeAllLiked)
+            UserDefaults.standard.set(mergedCollectionIncludeAllLiked, forKey: Keys.mergedCollectionIncludeAllLiked)
+        }
+    }
+
+    /// Merge the same song from different platforms (same title + artist) into one entry.
+    @Published var mergedCollectionDedupSameSong: Bool {
+        didSet {
+            UserDefaults.standard.set(mergedCollectionDedupSameSong, forKey: Keys.mergedCollectionDedupSameSong)
+        }
+    }
+
+    /// Sort mode raw value for the merged collection (interleaved / platformOrder / trackTitle).
+    @Published var mergedCollectionSortModeRaw: String {
+        didSet {
+            UserDefaults.standard.set(mergedCollectionSortModeRaw, forKey: Keys.mergedCollectionSortMode)
+        }
+    }
+
     /// Lock the desktop-lyrics capsule to the horizontal centre of the screen
     /// instead of the free-drag position (#48).
     @Published var desktopLyricsCentered: Bool {
@@ -651,23 +704,6 @@ final class SettingsManager: ObservableObject {
         didSet { RunLog.setting("宽屏封面流", oldValue, wideCoverFlowEnabled); UserDefaults.standard.set(wideCoverFlowEnabled, forKey: Keys.wideCoverFlowEnabled) }
     }
 
-    /// Experimental feature switch controlling whether the Sing / vocal-separation
-    /// microphone button is shown in the lyrics view.
-    @Published var vocalSeparationEnabled: Bool {
-        didSet {
-            RunLog.setting("实时人声分离开关", oldValue, vocalSeparationEnabled)
-            UserDefaults.standard.set(vocalSeparationEnabled, forKey: Keys.vocalSeparationEnabled)
-            SingModeController.shared.handleModelAvailabilityChanged()
-        }
-    }
-
-    /// Whether the user has dismissed the RAM usage warning when enabling Sing mode.
-    /// Automatically reset when the installed vocal-separation model is removed.
-    @Published var vocalSeparationMemoryWarningDismissed: Bool {
-        didSet {
-            UserDefaults.standard.set(vocalSeparationMemoryWarningDismissed, forKey: Keys.vocalSeparationMemoryWarningDismissed)
-        }
-    }
 
     static let mainWindowAmbientBackgroundIntensityRange = 0.5...1.5
 
@@ -748,6 +784,8 @@ final class SettingsManager: ObservableObject {
         showLockScreenLyrics = defaults.object(forKey: Keys.showLockScreenLyrics) as? Bool ?? true
         motionCoverEnabled = defaults.bool(forKey: Keys.motionCover)
         motionCoverDataSaverEnabled = defaults.bool(forKey: Keys.motionCoverDataSaver)
+        lockScreenFullScreenArtworkEnabled = defaults.object(forKey: Keys.lockScreenFullScreenArtworkEnabled) as? Bool ?? true
+        lockScreenFaceFramingEnabled = defaults.object(forKey: Keys.lockScreenFaceFramingEnabled) as? Bool ?? true
         shakeToRotate = defaults.bool(forKey: Keys.shakeToRotate)
         #endif
         desktopLyricsCentered = defaults.object(forKey: Keys.desktopLyricsCentered) as? Bool ?? false
@@ -757,8 +795,10 @@ final class SettingsManager: ObservableObject {
         customDownloadDirectoryPath = defaults.string(forKey: Keys.customDownloadDirectory)
         #endif
         wideCoverFlowEnabled = defaults.object(forKey: Keys.wideCoverFlowEnabled) as? Bool ?? true
-        vocalSeparationEnabled = defaults.bool(forKey: Keys.vocalSeparationEnabled)
-        vocalSeparationMemoryWarningDismissed = defaults.bool(forKey: Keys.vocalSeparationMemoryWarningDismissed)
+        mergedCollectionEnabled = defaults.object(forKey: Keys.mergedCollectionEnabled) as? Bool ?? true
+        mergedCollectionIncludeAllLiked = defaults.object(forKey: Keys.mergedCollectionIncludeAllLiked) as? Bool ?? true
+        mergedCollectionDedupSameSong = defaults.object(forKey: Keys.mergedCollectionDedupSameSong) as? Bool ?? true
+        mergedCollectionSortModeRaw = defaults.string(forKey: Keys.mergedCollectionSortMode) ?? "interleaved"
         defaults.set(false, forKey: Keys.mainWindowAmbientBackground)
         let storedAmbientBackgroundIntensity = defaults.object(
             forKey: Keys.mainWindowAmbientBackgroundIntensity

@@ -1795,6 +1795,7 @@ private extension Destination {
         case .aggregate(let page): return page.title
         case .platformPlaylists(let provider): return provider.name
         case .recentCollections: return String(localized: "继续播放")
+        case .mergedCollection: return String(localized: "全平台收藏歌单")
         }
     }
 }
@@ -1809,6 +1810,7 @@ private extension SettingsPage {
         case .lyricsSourcePreferences: return String(localized: "歌词优选顺序")
         case .autoMix: return String(localized: "歌曲过渡")
         case .labs: return String(localized: "实验性功能")
+        case .mergedCollection: return String(localized: "全平台收藏歌单")
         case .customSources: return String(localized: "自定义源管理")
         case .plugins: return String(localized: "插件")
         case .storage: return String(localized: "存储空间")

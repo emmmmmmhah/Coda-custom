@@ -24,16 +24,6 @@ enum CodaPaths {
         networkCache.appendingPathComponent("motion-covers", isDirectory: true)
     }
 
-    /// Compiled CoreML vocal-separation models (excluded from iCloud/iTunes backup).
-    static var vocalModels: URL {
-        applicationSupport.appendingPathComponent("Models/VocalSeparation", isDirectory: true)
-    }
-
-    /// Temporary precomputed instrumental PCM files for zero-latency Seek & ANE sleep.
-    static var vocalStemCache: URL {
-        networkCache.appendingPathComponent("vocal-stems", isDirectory: true)
-    }
-
     #if os(iOS)
     /// Persistent downsampled thumbnails for Control Center media suggestion cards.
     static var controlCenterArtwork: URL {

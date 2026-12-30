@@ -79,6 +79,10 @@ struct LibraryView: View {
                 accountHeader
                     .padding(.horizontal, phoneLayout.contentInset)
                     .padding(.top, Theme.Spacing.component)
+                if !aggregate.providers.isEmpty {
+                    MergedCollectionLibraryBanner()
+                        .padding(.horizontal, phoneLayout.contentInset)
+                }
                 if !aggregate.providers.isEmpty { AggregateLibrarySections() }
                 PlayerClearanceSpacer()
             }

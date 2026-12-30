@@ -15,6 +15,8 @@ final class NowPlayingManager {
     private var artworkTask: Task<Void, Never>?
     #if os(iOS)
     private var animatedArtworkTask: Task<Void, Never>?
+    private var fullScreenArtworkTask: Task<Void, Never>?
+    private var fullScreenArtworkTrackKey: String = ""
     #endif
     private var playbackStateCancellables: Set<AnyCancellable> = []
     private var info: [String: Any] = [:]
@@ -147,6 +149,18 @@ final class NowPlayingManager {
             self?.refreshLockScreenLyric(activeIndex: activeIndex, lyrics: lyrics, enabled: enabled)
         }
         .store(in: &playbackStateCancellables)
+        Publishers.CombineLatest(
+            SettingsManager.shared.$lockScreenFullScreenArtworkEnabled.removeDuplicates(),
+            SettingsManager.shared.$lockScreenFaceFramingEnabled.removeDuplicates()
+        )
+        .dropFirst()
+        .sink { [weak self] _, _ in
+            Task { @MainActor [weak self] in
+                guard let self, let track = self.player?.currentTrack else { return }
+                self.updateMetadata(for: track, duration: self.player?.duration ?? track.duration)
+            }
+        }
+        .store(in: &playbackStateCancellables)
         #endif
     }
 
@@ -200,8 +214,13 @@ final class NowPlayingManager {
         #if os(iOS)
         animatedArtworkTask?.cancel()
         animatedArtworkTask = nil
-        if #available(iOS 26.0, *), SettingsManager.shared.motionCoverEnabled {
-            startAnimatedArtworkTask(for: track)
+        fullScreenArtworkTask?.cancel()
+        fullScreenArtworkTask = nil
+        if #available(iOS 26.0, *) {
+            applyLockScreenFullScreenArtwork(for: track)
+            if SettingsManager.shared.motionCoverEnabled {
+                startAnimatedArtworkTask(for: track)
+            }
         }
         #endif
         // 1024px: the lock screen's tap-to-fullscreen artwork presentation
@@ -252,6 +271,12 @@ final class NowPlayingManager {
         #if os(iOS)
         animatedArtworkTask?.cancel()
         animatedArtworkTask = nil
+        fullScreenArtworkTask?.cancel()
+        fullScreenArtworkTask = nil
+        fullScreenArtworkTrackKey = ""
+        if #available(iOS 26.0, *) {
+            Task { await LockScreenArtworkStore.shared.noteArtworkRemoved() }
+        }
         baseTitle = ""
         baseArtist = ""
         baseAlbum = ""
@@ -326,7 +351,15 @@ final class NowPlayingManager {
             guard width > 0, height > 0 else { return }
 
             let isTall = height > width * 1.15
-            let key = isTall ? MPNowPlayingInfoProperty3x4AnimatedArtwork : MPNowPlayingInfoProperty1x1AnimatedArtwork
+            let fullScreenActive = SettingsManager.shared.lockScreenFullScreenArtworkEnabled
+                && !ProcessInfo.processInfo.isLowPowerModeEnabled
+            let key: String
+            if fullScreenActive {
+                // 全屏大封面优先占用 3:4 槽位，动态封面只用于 1:1 槽位
+                key = MPNowPlayingInfoProperty1x1AnimatedArtwork
+            } else {
+                key = isTall ? MPNowPlayingInfoProperty3x4AnimatedArtwork : MPNowPlayingInfoProperty1x1AnimatedArtwork
+            }
             guard supportedKeys.contains(key) else { return }
 
             let generator = AVAssetImageGenerator(asset: asset)
@@ -349,6 +382,57 @@ final class NowPlayingManager {
             guard let self, !Task.isCancelled else { return }
             self.info[key] = animatedArtwork
             self.publishInfoWithFreshElapsed()
+        }
+    }
+
+    /// Publishes the iOS 26+ full-screen 3:4 Lock Screen artwork generated from the static cover.
+    @available(iOS 26.0, *)
+    private func applyLockScreenFullScreenArtwork(for track: Track) {
+        let settings = SettingsManager.shared
+        let supported = MPNowPlayingInfoCenter.supportedAnimatedArtworkKeys
+        guard settings.lockScreenFullScreenArtworkEnabled,
+              !ProcessInfo.processInfo.isLowPowerModeEnabled,
+              supported.contains(MPNowPlayingInfoProperty3x4AnimatedArtwork),
+              let picUrl = track.album.picUrl,
+              let url = picUrl.resizedImageURL(1024) else {
+            if info.removeValue(forKey: MPNowPlayingInfoProperty3x4AnimatedArtwork) != nil {
+                publishInfoWithFreshElapsed()
+            }
+            return
+        }
+        let useFaceFraming = settings.lockScreenFaceFramingEnabled
+        let trackKey = "\(track.id)|\(track.album.id)|\(url.absoluteString)|\(useFaceFraming)"
+        if trackKey == fullScreenArtworkTrackKey,
+           info[MPNowPlayingInfoProperty3x4AnimatedArtwork] != nil {
+            return
+        }
+        fullScreenArtworkTrackKey = trackKey
+        fullScreenArtworkTask = Task { [weak self] in
+            guard let image = await ImageCache.shared.image(for: url), !Task.isCancelled else { return }
+            guard let data = image.jpegData(compressionQuality: 0.92), !Task.isCancelled else { return }
+            guard let previewData = try? await LockScreenArtworkStore.shared.previewData(from: data, useFaceFraming: useFaceFraming),
+                  let previewImage = UIImage(data: previewData), !Task.isCancelled else { return }
+            guard let self, !Task.isCancelled, self.fullScreenArtworkTrackKey == trackKey else { return }
+            let requestID = UUID()
+            let artwork = MPMediaItemAnimatedArtwork(
+                artworkID: LockScreenArtworkStore.identifier(data: data, useFaceFraming: useFaceFraming),
+                previewImageRequestHandler: { _, completion in
+                    completion(previewImage)
+                },
+                videoAssetFileURLRequestHandler: { _, completion in
+                    Task { @MainActor in
+                        let prepared = try? await LockScreenArtworkStore.shared.prepare(
+                            data: data,
+                            useFaceFraming: useFaceFraming,
+                            requestID: requestID
+                        )
+                        completion(prepared)
+                    }
+                }
+            )
+            self.info[MPNowPlayingInfoProperty3x4AnimatedArtwork] = artwork
+            self.publishInfoWithFreshElapsed()
+            Task { await LockScreenArtworkStore.shared.noteArtworkPublished(data: data, useFaceFraming: useFaceFraming) }
         }
     }
     #endif

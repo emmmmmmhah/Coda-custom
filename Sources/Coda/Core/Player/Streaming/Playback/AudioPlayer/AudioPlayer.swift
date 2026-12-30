@@ -138,14 +138,6 @@ open class AudioPlayer {
         outputAudioFormat.sampleRate
     }
 
-    public var isVocalSeparationActivelyRendering: Bool {
-        playerRenderProcessor.isVocalSeparationActivelyRendering
-    }
-
-    public func attachVocalRingBuffer(_ pointer: OpaquePointer?) {
-        playerRenderProcessor.attachVocalRingBuffer(pointer)
-    }
-
     func applyUserEqualizer(_ state: EqualizerOutputState) {
         playerRenderProcessor.applyUserEqualizer(state)
     }
@@ -250,7 +242,6 @@ open class AudioPlayer {
             object: engine,
             queue: nil
         ) { [weak self] _ in
-            AudioOutputLatency.refreshAsync()
             guard let self else { return }
             self.serializationQueue.async {
                 guard self.playerContext.internalState == .playing, !self.isEngineRunning else { return }
@@ -269,7 +260,6 @@ open class AudioPlayer {
         // A quick track change can release this player right after a pass on
         // `sourceQueue` restarted its output. Stop every render path before
         // freeing the buffers the render callback reads.
-        playerRenderProcessor.attachVocalRingBuffer(nil)
         playerRenderProcessor.clearFadeCompletion()
         audioEngine.stop()
         if let unit = outputUnit {

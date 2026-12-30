@@ -13,6 +13,7 @@ enum SettingsPage: Hashable {
     case lyricsSourcePreferences
     case autoMix
     case labs
+    case mergedCollection
     case customSources
     case plugins
     case storage
@@ -58,6 +59,7 @@ struct SettingsView: View {
                 }
                 AutoMixSettingsLink()
                 SettingsPageLink(page: .labs, title: "实验性功能", systemImage: "flask")
+                SettingsPageLink(page: .mergedCollection, title: "全平台收藏歌单", systemImage: "heart.text.square")
             }
 
             Section {
@@ -98,6 +100,7 @@ struct SettingsPageView: View {
         case .lyricsSourcePreferences: LyricsSourcePreferencesPage()
         case .autoMix: AutoMixSettingsPage()
         case .labs: LabsSettingsPage()
+        case .mergedCollection: MergedCollectionSettingsPage()
         case .customSources: CustomSourcesSettingsPage()
         case .plugins: PluginsView()
         case .storage: StorageSettingsPage()
@@ -250,6 +253,24 @@ private struct GeneralSettingsPage: View {
                 } footer: {
                     Text("每个视频约 10 MB，仅下载一次。选择「仅 Wi-Fi」时，蜂窝网络与个人热点下只显示已下载的动态封面；低数据模式下始终不下载。匹配不到时显示静态封面。")
                 }
+            }
+            Section {
+                toggle(
+                    "锁屏全屏封面",
+                    detail: "在 iOS 26 及以上用当前歌曲封面生成 3:4 全屏锁屏大封面",
+                    isOn: $settings.lockScreenFullScreenArtworkEnabled
+                )
+                if settings.lockScreenFullScreenArtworkEnabled {
+                    toggle(
+                        "人脸/主体智能构图",
+                        detail: "自动识别人脸或画面主体，裁剪成 3:4 时避免裁掉人物",
+                        isOn: $settings.lockScreenFaceFramingEnabled
+                    )
+                }
+            } header: {
+                Text("锁屏全屏封面")
+            } footer: {
+                Text("仅 iOS 26 及以上生效，低电量模式下不生成。开启后优先占用锁屏 3:4 槽位；若同时开启动态封面，动态封面只用于 1:1 槽位，关闭本项后动态封面照旧。")
             }
             Section {
                 let diagnostics = SiriCapabilityDiagnostics.shared

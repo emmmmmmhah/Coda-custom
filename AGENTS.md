@@ -33,7 +33,6 @@
 | 探索页 | `Sources/Coda/Features/Explore/ExploreView.swift`、`ExploreShelves.swift`、`AggregateExplore.swift`、`QQMusicBrowseView.swift` | 歌单分类/货架 |
 | 首页其他模块 | `Sources/Coda/Features/Home/HomeView.swift`、`HomeCoverShelf.swift`、`ListeningModeCard.swift`、`QishuiScenesModule.swift` | 听歌模式卡、汽水场景 |
 | 歌词页 / 逐字歌词 | `Sources/Coda/Features/Player/AppleMusicLyricsColumn.swift`、`KaraokeLyricLine.swift`、`LyricText.swift` | 对唱右对齐、滚动跟随 `LyricsScrollTracking.swift` |
-| K 歌麦克风按钮（人声分离） | `Sources/Coda/Features/Player/AppleMusicSingControl.swift` | |
 | 音效 / 均衡器面板 | `Sources/Coda/Features/Player/EqualizerPanelView.swift` | 防削波、手动高低音 |
 | 播放页底部图标：输出设备 / 定时 / 音质 / 音源 | `Sources/Coda/Features/Player/PlaybackDeviceButton.swift`、`SleepTimerMenu.swift`、`NowPlayingQualityControl.swift`、`PlaybackSourcePicker.swift` | |
 | 待播列表 / 评论区 / 添加到歌单 | `Sources/Coda/Features/Player/IOSPlaybackQueueView.swift`、`SongCommentsColumn.swift`、`NowPlayingAddToPlaylistColumn.swift` | |

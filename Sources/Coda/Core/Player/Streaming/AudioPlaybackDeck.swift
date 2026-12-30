@@ -36,7 +36,6 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
     private var playbackRate: Float = 1
     private var outputVolume: Float = 1
     private var spectrumTapEnabled = true
-    private var attachedVocalRingBuffer: OpaquePointer?
     var httpDataSink: ((HTTPAudioDataChunk) -> Void)?
     var cachedChunkReader: ((Int64, Int) -> CachedAudioSlice?)?
     var sampleSink: ((AVAudioPCMBuffer) -> Void)?
@@ -57,12 +56,6 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
     var isReady: Bool { state == .playing || state == .paused }
     var outputSampleRate: Double { player?.outputSampleRate ?? 44_100 }
     var currentPlayedFrames: Int64 { player?.absoluteFramesPlayed ?? 0 }
-    var isVocalSeparationActivelyRendering: Bool { player?.isVocalSeparationActivelyRendering ?? false }
-
-    func attachVocalRingBuffer(_ pointer: OpaquePointer?) {
-        attachedVocalRingBuffer = pointer
-        player?.attachVocalRingBuffer(pointer)
-    }
     var currentPlaybackTime: TimeInterval? {
         guard let player, !isSeeking, initialSeek == nil, loadContinuation == nil else { return nil }
         return finishedPosition ?? max(player.progress, 0)
@@ -139,7 +132,6 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
         player.volume = outputVolume
         player.setRenderGain(0, rampDuration: 0)
         player.delegate = self
-        player.attachVocalRingBuffer(attachedVocalRingBuffer)
         autoMixEqualizer.attach(to: player)
         player.applyUserEqualizer(EqualizerStore.shared.outputState)
         if spectrumTapEnabled, let sampleSink {
@@ -255,10 +247,8 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
         let oldPlayer = player
         player = nil
         oldPlayer?.delegate = nil
-        oldPlayer?.attachVocalRingBuffer(nil)
         oldPlayer?.frameFiltering.remove(entry: "coda.spectrum")
         oldPlayer?.fadeOutAndStop()
-        attachedVocalRingBuffer = nil
         initialSeek = nil
         isSeeking = false
         wantsPlayback = false

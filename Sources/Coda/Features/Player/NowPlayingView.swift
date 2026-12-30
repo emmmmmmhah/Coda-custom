@@ -1129,21 +1129,8 @@ struct NowPlayingView: View {
                     .accessibilityHidden(portraitControlsCollapsed)
                     .animation(portraitInterfaceAnimation(duration: 0.24,
                         delay: portraitControlsCollapsed ? 0.10 : 0), value: portraitControlsCollapsed)
-
-                AppleMusicSingControl(
-                    controlsCollapsed: portraitControlsCollapsed,
-                    expandedOffsetY: -portraitControlsHeight,
-                    dockedOffsetY: -6,
-                    controlsAnimation: portraitInterfaceAnimation(duration: 0.30,
-                        delay: portraitControlsCollapsed ? 0.04 : 0),
-                    onInteractionActiveChange: { active in
-                        portraitControlsInteractionActive = active
-                        registerPortraitControlsActivity()
-                    },
-                    onOpenLabsSettings: { openTrackDestination(.settings(.labs)) }
-                )
-                .zIndex(12)
             }
+            .zIndex(12)
         }
     }
     #endif
@@ -1228,9 +1215,6 @@ struct NowPlayingView: View {
         HStack(alignment: .bottom, spacing: Theme.Spacing.small) {
             if iPadPanel == .lyrics && playlistTrack == nil {
                 lyricsAnnotationButtonContents
-                AppleMusicSingControl(onOpenLabsSettings: {
-                    openTrackDestination(.settings(.labs))
-                })
                 #if os(macOS)
                 if !isDesktopFullScreenPlayer {
                     desktopFullScreenButton
@@ -1269,7 +1253,6 @@ struct NowPlayingView: View {
     private var iPadLyricsAnnotationButtons: some View {
         HStack(alignment: .bottom, spacing: Theme.Spacing.small) {
             lyricsAnnotationButtonContents
-            SingControlLayoutSpacer()
         }
         .zIndex(10)
     }
