@@ -103,7 +103,7 @@ actor LockScreenArtworkStore {
     }
 
     private func touch(_ url: URL) throws {
-        try FileManager.default.setAttributes([.modificationDate: Date()], forItemAtPath: url.path)
+        try FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: url.path)
     }
 
     private func trim(directory: URL) throws {
