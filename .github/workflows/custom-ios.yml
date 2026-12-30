@@ -1,0 +1,105 @@
+name: Custom iOS IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      marketing_version:
+        description: "CFBundleShortVersionString (numeric, e.g. 0.1.706)"
+        required: true
+        default: "0.1.706"
+      release_tag:
+        description: "GitHub release tag (e.g. v0.1.706-custom1)"
+        required: true
+        default: "v0.1.706-custom1"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: custom-ios-build
+  cancel-in-progress: false
+
+jobs:
+  build-ios:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Select Xcode
+        run: |
+          if [ -d /Applications/Xcode_26.3.app ]; then
+            echo "DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer" >> "$GITHUB_ENV"
+          else
+            LATEST=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
+            echo "DEVELOPER_DIR=$LATEST/Contents/Developer" >> "$GITHUB_ENV"
+          fi
+
+      - name: Verify toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+          ls -d ios/CodaIOS.xcworkspace
+
+      - name: Build unsigned iOS IPA
+        run: |
+          set -euo pipefail
+          VERSION="${{ inputs.marketing_version }}"
+          TAG="${{ inputs.release_tag }}"
+          BUILD_NUMBER=$((100 + $(git rev-list --count HEAD)))
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
+          xcodebuild -workspace ios/CodaIOS.xcworkspace -scheme CodaIOS \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/ios-dd" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            build
+          APP="$RUNNER_TEMP/ios-dd/Build/Products/Release-iphoneos/CodaIOS.app"
+          mkdir -p "$RUNNER_TEMP/payload/Payload" dist
+          cp -R "$APP" "$RUNNER_TEMP/payload/Payload/"
+          IPA="dist/Coda-iOS-$VERSION.ipa"
+          (cd "$RUNNER_TEMP/payload" && zip -qry "$GITHUB_WORKSPACE/$IPA" Payload)
+          ls -lh "$IPA"
+
+      - name: Generate AltStore source and notes
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'EOF'
+          定制版（基于 zhay1/Coda-Public v0.1.706）：
+          - 新增锁屏全屏大封面（iOS 26+，静态封面本地转 3:4 全屏视频 + 人脸/主体智能构图 + 设置开关）
+          - 新增全平台收藏歌单（同步跟随，设置内提供完整入口与选项）
+          - 移除实时人声分离（含实验性功能页模型管理与歌词页麦克风入口）
+          EOF
+          BUILD_NUMBER="$BUILD_NUMBER" bash Scripts/altstore-source.sh "$VERSION" "dist/Coda-iOS-$VERSION.ipa" notes.md > dist/altstore.json
+          python3 - <<'PY'
+          import json, os
+          tag = os.environ["TAG"]
+          ver = os.environ["VERSION"]
+          p = "dist/altstore.json"
+          d = json.load(open(p))
+          for app in d.get("apps", []):
+              for v in app.get("versions", []):
+                  u = v.get("downloadURL", "")
+                  v["downloadURL"] = u.replace(f"/releases/download/v{ver}/", f"/releases/download/{tag}/")
+          d["name"] = "Coda 定制版（大封面+全平台收藏）"
+          json.dump(d, open(p, "w"), ensure_ascii=False, indent=2)
+          print(d["apps"][0]["versions"][0]["downloadURL"])
+          PY
+          ls -lh dist/
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" \
+            --target "$GITHUB_SHA" \
+            --title "Coda 定制版 $VERSION ($TAG)" \
+            --notes-file notes.md \
+            "dist/Coda-iOS-$VERSION.ipa" "dist/altstore.json" || \
+          gh release upload "$TAG" --clobber \
+            "dist/Coda-iOS-$VERSION.ipa" "dist/altstore.json"
